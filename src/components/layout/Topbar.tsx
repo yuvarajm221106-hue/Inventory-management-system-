@@ -94,11 +94,11 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileMenu }) => {
                   type="button"
                   onClick={() => {
                     setAlertsOpen(false);
-                    setActiveScreen("products");
+                    setActiveScreen("alerts");
                   }}
                   className="text-xs font-semibold text-[#2563EB] hover:text-blue-700"
                 >
-                  Open Products
+                  View All Alerts
                 </button>
               </div>
               <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">

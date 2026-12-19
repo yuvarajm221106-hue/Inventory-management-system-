@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  AlertTriangle,
   ArrowLeftRight,
   BarChart3,
   Boxes,
@@ -29,7 +30,8 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "Overview",
     items: [
-      { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> }
+      { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> },
+      { id: "alerts", label: "Low-Stock Alerts", icon: <AlertTriangle className="w-4 h-4 shrink-0" /> }
     ]
   },
   {
@@ -168,7 +170,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         {item.icon}
                         {!collapsed && <span className="truncate">{item.label}</span>}
                       </span>
-                      {!collapsed && item.id === "products" && lowStockCount > 0 && (
+                      {!collapsed && item.id === "alerts" && lowStockCount > 0 && (
                         <span
                           className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
                             isActive

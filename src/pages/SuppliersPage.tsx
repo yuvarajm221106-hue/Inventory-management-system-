@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Mail, Phone, Plus, Search, Truck } from "lucide-react";
+import { Edit3, Mail, Phone, Plus, Search, Trash2, Truck } from "lucide-react";
 import { useInventory } from "../context/InventoryContext";
 import { Supplier } from "../types/inventory";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -10,12 +10,13 @@ import { Modal } from "../components/ui/Modal";
 import { EmptyState } from "../components/ui/EmptyState";
 
 export const SuppliersPage: React.FC = () => {
-  const { suppliers, products, globalSearch, addSupplier, updateSupplier, setActiveScreen } =
+  const { suppliers, products, globalSearch, addSupplier, updateSupplier, deleteSupplier, setActiveScreen } =
     useInventory();
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [form, setForm] = useState({
     code: "",
     name: "",
@@ -43,6 +44,7 @@ export const SuppliersPage: React.FC = () => {
   }, [suppliers, statusFilter, query]);
 
   const openNew = () => {
+    setEditingSupplier(null);
     setForm({
       code: `SUP-${101 + suppliers.length}`,
       name: "",
@@ -56,20 +58,48 @@ export const SuppliersPage: React.FC = () => {
     setModalOpen(true);
   };
 
+  const openEdit = (sup: Supplier) => {
+    setEditingSupplier(sup);
+    setForm({
+      code: sup.code,
+      name: sup.name,
+      contactName: sup.contactName,
+      email: sup.email,
+      phone: sup.phone,
+      categoryFocus: sup.categoryFocus,
+      leadTimeDays: String(sup.leadTimeDays),
+      status: sup.status
+    });
+    setModalOpen(true);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
-    addSupplier({
-      code: form.code.trim().toUpperCase(),
-      name: form.name.trim(),
-      contactName: form.contactName.trim() || "Account Manager",
-      email: form.email.trim() || "orders@supplier.example",
-      phone: form.phone.trim(),
-      categoryFocus: form.categoryFocus.trim(),
-      leadTimeDays: Math.max(1, Number(form.leadTimeDays) || 4),
-      onTimeRate: 97.0,
-      status: form.status
-    });
+    if (editingSupplier) {
+      updateSupplier(editingSupplier.id, {
+        code: form.code.trim().toUpperCase(),
+        name: form.name.trim(),
+        contactName: form.contactName.trim() || "Account Manager",
+        email: form.email.trim() || "orders@supplier.example",
+        phone: form.phone.trim(),
+        categoryFocus: form.categoryFocus.trim(),
+        leadTimeDays: Math.max(1, Number(form.leadTimeDays) || 4),
+        status: form.status
+      });
+    } else {
+      addSupplier({
+        code: form.code.trim().toUpperCase(),
+        name: form.name.trim(),
+        contactName: form.contactName.trim() || "Account Manager",
+        email: form.email.trim() || "orders@supplier.example",
+        phone: form.phone.trim(),
+        categoryFocus: form.categoryFocus.trim(),
+        leadTimeDays: Math.max(1, Number(form.leadTimeDays) || 4),
+        onTimeRate: 97.0,
+        status: form.status
+      });
+    }
     setModalOpen(false);
   };
 
@@ -188,13 +218,33 @@ export const SuppliersPage: React.FC = () => {
                     <option value="Active">Active</option>
                     <option value="Under Review">Under Review</option>
                   </select>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setActiveScreen("receipts")}
-                  >
-                    Create PO
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(sup)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-[#2563EB] hover:bg-blue-50 transition-colors"
+                      title="Edit supplier"
+                      aria-label={`Edit ${sup.name}`}
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteSupplier(sup.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-[#DC2626] hover:bg-red-50 transition-colors"
+                      title="Delete supplier"
+                      aria-label={`Delete ${sup.name}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setActiveScreen("receipts")}
+                    >
+                      Create PO
+                    </Button>
+                  </div>
                 </div>
               </Card>
             );
@@ -205,8 +255,8 @@ export const SuppliersPage: React.FC = () => {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Add New Supplier"
-        subtitle="Register a vendor for purchase receipts and SKU sourcing."
+        title={editingSupplier ? "Edit Supplier" : "Add New Supplier"}
+        subtitle="Register or update a vendor for purchase receipts and SKU sourcing."
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -298,7 +348,7 @@ export const SuppliersPage: React.FC = () => {
             <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">Add Supplier</Button>
+            <Button type="submit">{editingSupplier ? "Save Changes" : "Add Supplier"}</Button>
           </div>
         </form>
       </Modal>

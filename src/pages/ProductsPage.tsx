@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from "react";
 import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
   Box,
   Cpu,
   Edit3,
@@ -55,7 +57,9 @@ export const ProductsPage: React.FC = () => {
     activeWarehouseFilter,
     addProduct,
     updateProduct,
-    deleteProduct
+    deleteProduct,
+    addReceipt,
+    createSalesOrder
   } = useInventory();
 
   const [localSearch, setLocalSearch] = useState("");
@@ -66,6 +70,13 @@ export const ProductsPage: React.FC = () => {
   const [viewProduct, setViewProduct] = useState<Product | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [formError, setFormError] = useState("");
+  const [stockMoveTarget, setStockMoveTarget] = useState<{
+    product: Product;
+    mode: "in" | "out";
+  } | null>(null);
+  const [moveWh, setMoveWh] = useState(warehouses[0]?.id ?? "wh-sea");
+  const [moveQty, setMoveQty] = useState("10");
+  const [moveParty, setMoveParty] = useState("");
 
   const [formState, setFormState] = useState({
     sku: "",
@@ -98,6 +109,52 @@ export const ProductsPage: React.FC = () => {
       );
     });
   }, [products, categoryFilter, statusFilter, effectiveQuery]);
+
+  const openStockMove = (product: Product, mode: "in" | "out") => {
+    setStockMoveTarget({ product, mode });
+    setMoveWh(warehouses[0]?.id ?? "wh-sea");
+    setMoveQty("10");
+    setMoveParty(mode === "in" ? product.supplier : "Direct Sales Customer");
+  };
+
+  const handleStockMoveSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stockMoveTarget) return;
+    const qty = Math.max(1, Number(moveQty) || 1);
+    const today = new Date().toISOString().slice(0, 10);
+
+    if (stockMoveTarget.mode === "in") {
+      addReceipt({
+        poNumber: `PO-${Math.floor(88500 + Math.random() * 900)}`,
+        supplier: moveParty.trim() || stockMoveTarget.product.supplier,
+        warehouseId: moveWh,
+        expectedDate: today,
+        receivedDate: today,
+        status: "Received",
+        items: [
+          {
+            productId: stockMoveTarget.product.id,
+            orderedQty: qty,
+            receivedQty: qty,
+            unitCost: stockMoveTarget.product.unitCost
+          }
+        ],
+        notes: `Quick Stock-In for ${stockMoveTarget.product.sku}`
+      });
+      setStockMoveTarget(null);
+    } else {
+      const ok = createSalesOrder({
+        customerName: moveParty.trim() || "Walk-in / Direct Order",
+        warehouseId: moveWh,
+        productId: stockMoveTarget.product.id,
+        quantity: qty,
+        unitPrice: stockMoveTarget.product.sellingPrice,
+        status: "Fulfilled",
+        notes: `Quick Stock-Out sale for ${stockMoveTarget.product.sku}`
+      });
+      if (ok) setStockMoveTarget(null);
+    }
+  };
 
   const openCreateModal = () => {
     setEditingProduct(null);
@@ -324,6 +381,24 @@ export const ProductsPage: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openStockMove(product, "in")}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-[#16A34A] hover:bg-emerald-50"
+                            title="Quick Stock In"
+                            aria-label={`Stock in ${product.name}`}
+                          >
+                            <ArrowDownToLine className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openStockMove(product, "out")}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-[#F59E0B] hover:bg-amber-50"
+                            title="Quick Stock Out (Sale)"
+                            aria-label={`Stock out ${product.name}`}
+                          >
+                            <ArrowUpFromLine className="w-4 h-4" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => setViewProduct(product)}
@@ -654,6 +729,89 @@ export const ProductsPage: React.FC = () => {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Quick Stock In / Stock Out Modal */}
+      <Modal
+        open={Boolean(stockMoveTarget)}
+        onClose={() => setStockMoveTarget(null)}
+        title={stockMoveTarget?.mode === "in" ? "Quick Stock In (Receive)" : "Quick Stock Out (Sale / Dispatch)"}
+        subtitle={
+          stockMoveTarget
+            ? `${stockMoveTarget.product.name} (${stockMoveTarget.product.sku})`
+            : undefined
+        }
+      >
+        {stockMoveTarget && (
+          <form onSubmit={handleStockMoveSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Warehouse
+                </label>
+                <select
+                  value={moveWh}
+                  onChange={(e) => setMoveWh(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                >
+                  {warehouses.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.code} — {w.city} (On hand: {stockMoveTarget.product.stockByWarehouse[w.id] ?? 0})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Quantity
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={moveQty}
+                  onChange={(e) => setMoveQty(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                {stockMoveTarget.mode === "in" ? "Supplier" : "Customer / Recipient"}
+              </label>
+              <input
+                type="text"
+                required
+                value={moveParty}
+                onChange={(e) => setMoveParty(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+              <div className="text-xs text-slate-500">
+                {stockMoveTarget.mode === "in" ? "Receipt Cost:" : "Sale Revenue:"}{" "}
+                <strong className="text-[#0F172A]">
+                  {formatCurrencyExact(
+                    (Number(moveQty) || 0) *
+                      (stockMoveTarget.mode === "in"
+                        ? stockMoveTarget.product.unitCost
+                        : stockMoveTarget.product.sellingPrice)
+                  )}
+                </strong>
+              </div>
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" onClick={() => setStockMoveTarget(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary">
+                  {stockMoveTarget.mode === "in" ? "Confirm Stock In" : "Confirm Stock Out"}
+                </Button>
+              </div>
+            </div>
+          </form>
+        )}
       </Modal>
     </div>
   );

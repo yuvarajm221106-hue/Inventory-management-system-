@@ -5,6 +5,7 @@ import { Topbar } from "./components/layout/Topbar";
 import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ProductsPage } from "./pages/ProductsPage";
+import { AlertsPage } from "./pages/AlertsPage";
 import { SkuCatalogPage } from "./pages/SkuCatalogPage";
 import { ReceiptsPage } from "./pages/ReceiptsPage";
 import { SuppliersPage } from "./pages/SuppliersPage";
@@ -36,6 +37,8 @@ const AppShell: React.FC = () => {
         return <DashboardPage />;
       case "products":
         return <ProductsPage />;
+      case "alerts":
+        return <AlertsPage />;
       case "catalog":
         return <SkuCatalogPage />;
       case "receipts":

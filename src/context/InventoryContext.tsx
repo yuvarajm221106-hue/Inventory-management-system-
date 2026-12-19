@@ -1,10 +1,11 @@
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import {
   ActivityEvent,
   CycleCountSession,
   LedgerEntry,
   Product,
   PurchaseReceipt,
+  SalesOrder,
   ScreenId,
   StockAdjustment,
   StockIssue,
@@ -24,6 +25,7 @@ import {
   INITIAL_LEDGER,
   INITIAL_PRODUCTS,
   INITIAL_RECEIPTS,
+  INITIAL_SALES,
   INITIAL_SETTINGS,
   INITIAL_SUPPLIERS,
   INITIAL_TEAM,
@@ -55,6 +57,7 @@ interface InventoryContextValue {
   transfers: StockTransfer[];
   adjustments: StockAdjustment[];
   issues: StockIssue[];
+  salesOrders: SalesOrder[];
   cycleCounts: CycleCountSession[];
   ledger: LedgerEntry[];
   teamMembers: TeamMember[];
@@ -72,6 +75,7 @@ interface InventoryContextValue {
 
   addSupplier: (supplier: Omit<Supplier, "id">) => void;
   updateSupplier: (id: string, patch: Partial<Supplier>) => void;
+  deleteSupplier: (id: string) => void;
 
   addWarehouse: (wh: Omit<Warehouse, "id">) => void;
   updateWarehouse: (id: string, patch: Partial<Warehouse>) => void;
@@ -84,6 +88,7 @@ interface InventoryContextValue {
 
   createAdjustment: (adj: Omit<StockAdjustment, "id" | "adjustmentNumber" | "createdAt">) => void;
   createStockIssue: (issue: Omit<StockIssue, "id" | "issueNumber" | "createdAt">) => boolean;
+  createSalesOrder: (sale: Omit<SalesOrder, "id" | "orderNumber" | "date">) => boolean;
 
   createCycleCount: (session: Omit<CycleCountSession, "id" | "countNumber" | "reconciled">) => void;
   updateCycleCountLine: (sessionId: string, productId: string, countedQty: number | null) => void;
@@ -96,28 +101,126 @@ interface InventoryContextValue {
   resetDemoData: () => void;
 }
 
+const STORAGE_KEY = "stockflow_ims_v1";
+
+interface PersistedState {
+  isAuthenticated?: boolean;
+  user?: UserProfile;
+  suppliers?: Supplier[];
+  warehouses?: Warehouse[];
+  products?: Product[];
+  receipts?: PurchaseReceipt[];
+  transfers?: StockTransfer[];
+  adjustments?: StockAdjustment[];
+  issues?: StockIssue[];
+  salesOrders?: SalesOrder[];
+  cycleCounts?: CycleCountSession[];
+  ledger?: LedgerEntry[];
+  teamMembers?: TeamMember[];
+  settings?: WorkspaceSettings;
+  activity?: ActivityEvent[];
+}
+
+function loadStoredState(): PersistedState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as PersistedState;
+  } catch {
+    return {};
+  }
+}
+
 const InventoryContext = createContext<InventoryContextValue | null>(null);
 
 export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [user, setUser] = useState<UserProfile>(DEMO_USER);
+  const [initialCache] = useState<PersistedState>(() => loadStoredState());
+
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
+    initialCache.isAuthenticated ?? false
+  );
+  const [user, setUser] = useState<UserProfile>(initialCache.user ?? DEMO_USER);
   const [activeScreen, setActiveScreen] = useState<ScreenId>("dashboard");
   const [globalSearch, setGlobalSearch] = useState<string>("");
   const [activeWarehouseFilter, setActiveWarehouseFilter] = useState<string>("all");
 
-  const [suppliers, setSuppliers] = useState<Supplier[]>(INITIAL_SUPPLIERS);
-  const [warehouses, setWarehouses] = useState<Warehouse[]>(INITIAL_WAREHOUSES);
-  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
-  const [receipts, setReceipts] = useState<PurchaseReceipt[]>(INITIAL_RECEIPTS);
-  const [transfers, setTransfers] = useState<StockTransfer[]>(INITIAL_TRANSFERS);
-  const [adjustments, setAdjustments] = useState<StockAdjustment[]>(INITIAL_ADJUSTMENTS);
-  const [issues, setIssues] = useState<StockIssue[]>(INITIAL_ISSUES);
-  const [cycleCounts, setCycleCounts] = useState<CycleCountSession[]>(INITIAL_CYCLE_COUNTS);
-  const [ledger, setLedger] = useState<LedgerEntry[]>(INITIAL_LEDGER);
-  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(INITIAL_TEAM);
-  const [settings, setSettings] = useState<WorkspaceSettings>(INITIAL_SETTINGS);
-  const [activity, setActivity] = useState<ActivityEvent[]>(INITIAL_ACTIVITY);
+  const [suppliers, setSuppliers] = useState<Supplier[]>(
+    initialCache.suppliers ?? INITIAL_SUPPLIERS
+  );
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(
+    initialCache.warehouses ?? INITIAL_WAREHOUSES
+  );
+  const [products, setProducts] = useState<Product[]>(
+    initialCache.products ?? INITIAL_PRODUCTS
+  );
+  const [receipts, setReceipts] = useState<PurchaseReceipt[]>(
+    initialCache.receipts ?? INITIAL_RECEIPTS
+  );
+  const [transfers, setTransfers] = useState<StockTransfer[]>(
+    initialCache.transfers ?? INITIAL_TRANSFERS
+  );
+  const [adjustments, setAdjustments] = useState<StockAdjustment[]>(
+    initialCache.adjustments ?? INITIAL_ADJUSTMENTS
+  );
+  const [issues, setIssues] = useState<StockIssue[]>(initialCache.issues ?? INITIAL_ISSUES);
+  const [salesOrders, setSalesOrders] = useState<SalesOrder[]>(
+    initialCache.salesOrders ?? INITIAL_SALES
+  );
+  const [cycleCounts, setCycleCounts] = useState<CycleCountSession[]>(
+    initialCache.cycleCounts ?? INITIAL_CYCLE_COUNTS
+  );
+  const [ledger, setLedger] = useState<LedgerEntry[]>(initialCache.ledger ?? INITIAL_LEDGER);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(
+    initialCache.teamMembers ?? INITIAL_TEAM
+  );
+  const [settings, setSettings] = useState<WorkspaceSettings>(
+    initialCache.settings ?? INITIAL_SETTINGS
+  );
+  const [activity, setActivity] = useState<ActivityEvent[]>(
+    initialCache.activity ?? INITIAL_ACTIVITY
+  );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  useEffect(() => {
+    try {
+      const snapshot: PersistedState = {
+        isAuthenticated,
+        user,
+        suppliers,
+        warehouses,
+        products,
+        receipts,
+        transfers,
+        adjustments,
+        issues,
+        salesOrders,
+        cycleCounts,
+        ledger,
+        teamMembers,
+        settings,
+        activity
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [
+    isAuthenticated,
+    user,
+    suppliers,
+    warehouses,
+    products,
+    receipts,
+    transfers,
+    adjustments,
+    issues,
+    salesOrders,
+    cycleCounts,
+    ledger,
+    teamMembers,
+    settings,
+    activity
+  ]);
 
   const notify = (text: string, tone: "default" | "error" = "default") => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -223,6 +326,12 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const updateSupplier = (id: string, patch: Partial<Supplier>) => {
     setSuppliers((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
     notify("Supplier details updated.");
+  };
+
+  const deleteSupplier = (id: string) => {
+    const target = suppliers.find((s) => s.id === id);
+    setSuppliers((prev) => prev.filter((s) => s.id !== id));
+    if (target) notify(`Removed supplier ${target.name}.`);
   };
 
   const addWarehouse = (input: Omit<Warehouse, "id">) => {
@@ -472,6 +581,48 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return true;
   };
 
+  const createSalesOrder = (
+    input: Omit<SalesOrder, "id" | "orderNumber" | "date">
+  ): boolean => {
+    const prod = products.find((p) => p.id === input.productId);
+    const available = prod?.stockByWarehouse[input.warehouseId] ?? 0;
+    if (input.quantity > available) {
+      notify(`Insufficient stock: only ${available} units available in this warehouse.`, "error");
+      return false;
+    }
+
+    const num = 906 + salesOrders.length;
+    const order: SalesOrder = {
+      ...input,
+      id: `so-${Date.now()}`,
+      orderNumber: `SO-2026-${num}`,
+      date: new Date().toISOString().slice(0, 10)
+    };
+
+    setSalesOrders((prev) => [order, ...prev]);
+    adjustWarehouseStock(order.productId, order.warehouseId, -order.quantity);
+
+    const wh = warehouses.find((w) => w.id === order.warehouseId);
+    pushLedger({
+      refNumber: order.orderNumber,
+      type: "Stock Issue",
+      warehouseLabel: wh?.code ?? order.warehouseId,
+      productSku: prod?.sku ?? order.productId,
+      productName: prod?.name ?? "Product",
+      quantityChange: -order.quantity,
+      actor: user.name,
+      notes: `Sales Order to ${order.customerName}`
+    });
+
+    pushActivity({
+      type: "issue",
+      title: `Sales Order ${order.orderNumber} fulfilled`,
+      detail: `${order.quantity} units of ${prod?.sku ?? "SKU"} sold to ${order.customerName}.`
+    });
+    notify(`Sales Order ${order.orderNumber} recorded & stock deducted.`);
+    return true;
+  };
+
   const createCycleCount = (
     input: Omit<CycleCountSession, "id" | "countNumber" | "reconciled">
   ) => {
@@ -585,6 +736,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const resetDemoData = () => {
+    localStorage.removeItem(STORAGE_KEY);
     setSuppliers(INITIAL_SUPPLIERS);
     setWarehouses(INITIAL_WAREHOUSES);
     setProducts(INITIAL_PRODUCTS);
@@ -592,6 +744,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setTransfers(INITIAL_TRANSFERS);
     setAdjustments(INITIAL_ADJUSTMENTS);
     setIssues(INITIAL_ISSUES);
+    setSalesOrders(INITIAL_SALES);
     setCycleCounts(INITIAL_CYCLE_COUNTS);
     setLedger(INITIAL_LEDGER);
     setTeamMembers(INITIAL_TEAM);
@@ -620,6 +773,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         transfers,
         adjustments,
         issues,
+        salesOrders,
         cycleCounts,
         ledger,
         teamMembers,
@@ -634,6 +788,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         deleteProduct,
         addSupplier,
         updateSupplier,
+        deleteSupplier,
         addWarehouse,
         updateWarehouse,
         addReceipt,
@@ -642,6 +797,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         advanceTransferStatus,
         createAdjustment,
         createStockIssue,
+        createSalesOrder,
         createCycleCount,
         updateCycleCountLine,
         completeCycleCount,

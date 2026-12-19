@@ -17,10 +17,10 @@ import {
 
 const WAREHOUSE_COLORS = ["#2563EB", "#0F172A", "#0EA5E9", "#16A34A", "#6366F1"];
 
-type ReportDataset = "valuation" | "low-stock" | "purchases" | "ledger";
+type ReportDataset = "valuation" | "sales" | "low-stock" | "purchases" | "ledger";
 
 export const ReportsPage: React.FC = () => {
-  const { products, warehouses, receipts, ledger, transfers, notify } = useInventory();
+  const { products, warehouses, receipts, ledger, salesOrders, notify } = useInventory();
   const [exportDataset, setExportDataset] = useState<ReportDataset>("valuation");
 
   const totalCostValuation = products.reduce(
@@ -45,6 +45,12 @@ export const ReportsPage: React.FC = () => {
     0
   );
 
+  const totalSalesRevenue = salesOrders.reduce(
+    (sum, so) => sum + so.quantity * so.unitPrice,
+    0
+  );
+  const totalUnitsSold = salesOrders.reduce((sum, so) => sum + so.quantity, 0);
+
   const warehouseSlices: DonutSlice[] = warehouses.map((wh, idx) => ({
     label: `${wh.code} (${wh.city})`,
     value: Math.round(
@@ -67,6 +73,20 @@ export const ReportsPage: React.FC = () => {
             return `"${p.sku}","${p.name.replace(/"/g, '""')}","${p.category}",${qty},${p.unitCost},${(
               qty * p.unitCost
             ).toFixed(2)},"${p.status}"`;
+          })
+          .join("\n");
+    } else if (exportDataset === "sales") {
+      filename = "stockflow-sales-report.csv";
+      csvContent =
+        "OrderNumber,Customer,SKU,Product,Quantity,UnitPrice,TotalRevenue,Date,Status\n" +
+        salesOrders
+          .map((so) => {
+            const prod = products.find((p) => p.id === so.productId);
+            return `"${so.orderNumber}","${so.customerName.replace(/"/g, '""')}","${
+              prod?.sku ?? so.productId
+            }","${(prod?.name ?? "Product").replace(/"/g, '""')}",${so.quantity},${so.unitPrice},${(
+              so.quantity * so.unitPrice
+            ).toFixed(2)},"${so.date}","${so.status}"`;
           })
           .join("\n");
     } else if (exportDataset === "low-stock") {
@@ -134,6 +154,7 @@ export const ReportsPage: React.FC = () => {
               className="px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700"
             >
               <option value="valuation">Stock Valuation Report</option>
+              <option value="sales">Sales &amp; Revenue Report</option>
               <option value="low-stock">Low-Stock Reorder Report</option>
               <option value="purchases">Purchase Activity Report</option>
               <option value="ledger">Transaction Ledger</option>
@@ -181,12 +202,13 @@ export const ReportsPage: React.FC = () => {
           icon={<TrendingUp className="w-5 h-5" />}
         />
         <KpiCard
-          label="Transfer Throughput"
-          value={String(transfers.length)}
-          delta="98.4% on-time"
+          label="Sales Revenue"
+          value={formatCurrency(totalSalesRevenue)}
+          delta={`${formatNumber(totalUnitsSold)} units sold`}
           deltaPositive
-          subtitle="inter-warehouse movements"
+          subtitle={`${salesOrders.length} fulfilled orders`}
           icon={<TrendingUp className="w-5 h-5" />}
+          accentClass="bg-[#16A34A]/10 text-[#16A34A]"
         />
       </div>
 
@@ -376,6 +398,66 @@ export const ReportsPage: React.FC = () => {
           </div>
         </Card>
       </div>
+
+      {/* Sales & Outbound Revenue Report */}
+      <Card className="mt-6">
+        <CardHeader
+          title="Sales & Outbound Revenue Report"
+          subtitle="Fulfilled customer sales orders and outbound revenue by SKU"
+        />
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="bg-[#F8FAFC] border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <th className="py-3 px-4">Order #</th>
+                <th className="py-3 px-4">Customer</th>
+                <th className="py-3 px-4">Product / SKU</th>
+                <th className="py-3 px-4 text-right">Qty Sold</th>
+                <th className="py-3 px-4 text-right">Unit Price</th>
+                <th className="py-3 px-4 text-right">Revenue</th>
+                <th className="py-3 px-4">Date</th>
+                <th className="py-3 px-4">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {salesOrders.map((so) => {
+                const prod = products.find((p) => p.id === so.productId);
+                return (
+                  <tr key={so.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-3 px-4 font-mono text-xs font-semibold text-[#0F172A]">
+                      {so.orderNumber}
+                    </td>
+                    <td className="py-3 px-4 text-xs font-medium text-slate-800">
+                      {so.customerName}
+                    </td>
+                    <td className="py-3 px-4 text-xs">
+                      <div className="font-medium text-slate-800">{prod?.name ?? "Product"}</div>
+                      <div className="font-mono text-[11px] text-slate-400">
+                        {prod?.sku ?? so.productId}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 text-right font-semibold tabular-nums text-slate-800">
+                      {formatNumber(so.quantity)}
+                    </td>
+                    <td className="py-3 px-4 text-right text-xs text-slate-600 tabular-nums">
+                      {formatCurrencyExact(so.unitPrice)}
+                    </td>
+                    <td className="py-3 px-4 text-right font-bold text-[#16A34A] tabular-nums">
+                      {formatCurrencyExact(so.quantity * so.unitPrice)}
+                    </td>
+                    <td className="py-3 px-4 text-xs text-slate-500">{so.date}</td>
+                    <td className="py-3 px-4">
+                      <Badge tone="success" dot>
+                        {so.status}
+                      </Badge>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
     </div>
   );
 };

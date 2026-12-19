@@ -1,6 +1,7 @@
 export type ScreenId =
   | "dashboard"
   | "products"
+  | "alerts"
   | "catalog"
   | "receipts"
   | "suppliers"
@@ -119,6 +120,19 @@ export interface StockIssue {
   workOrder: string;
   issuedBy: string;
   createdAt: string;
+  notes: string;
+}
+
+export interface SalesOrder {
+  id: string;
+  orderNumber: string;
+  customerName: string;
+  warehouseId: string;
+  productId: string;
+  quantity: number;
+  unitPrice: number;
+  date: string;
+  status: "Fulfilled" | "Processing";
   notes: string;
 }
 

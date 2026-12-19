@@ -5,6 +5,7 @@ import {
   MonthlyMovement,
   Product,
   PurchaseReceipt,
+  SalesOrder,
   StockAdjustment,
   StockIssue,
   StockTransfer,
@@ -692,4 +693,67 @@ export const MONTHLY_MOVEMENT: MonthlyMovement[] = [
   { month: "Oct", inbound: 2810, outbound: 2520, valuationK: 488 },
   { month: "Nov", inbound: 3190, outbound: 2940, valuationK: 524 },
   { month: "Dec", inbound: 3420, outbound: 3080, valuationK: 562 }
+];
+
+export const INITIAL_SALES: SalesOrder[] = [
+  {
+    id: "so-1",
+    orderNumber: "SO-2026-901",
+    customerName: "Cascade Logistics Group",
+    warehouseId: "wh-sea",
+    productId: "prod-1",
+    quantity: 45,
+    unitPrice: 199,
+    date: "2026-12-18",
+    status: "Fulfilled",
+    notes: "Q4 scanner fleet expansion"
+  },
+  {
+    id: "so-2",
+    orderNumber: "SO-2026-902",
+    customerName: "Northstar Fulfillment LLC",
+    warehouseId: "wh-ewr",
+    productId: "prod-4",
+    quantity: 22,
+    unitPrice: 289,
+    date: "2026-12-17",
+    status: "Fulfilled",
+    notes: "Thermal printer rollout for Newark lanes"
+  },
+  {
+    id: "so-3",
+    orderNumber: "SO-2026-903",
+    customerName: "Apex Cold Chain",
+    warehouseId: "wh-ord",
+    productId: "prod-5",
+    quantity: 120,
+    unitPrice: 68,
+    date: "2026-12-16",
+    status: "Fulfilled",
+    notes: "Winter PPE replenishment"
+  },
+  {
+    id: "so-4",
+    orderNumber: "SO-2026-904",
+    customerName: "LoneStar Distribution",
+    warehouseId: "wh-aus",
+    productId: "prod-3",
+    quantity: 350,
+    unitPrice: 36,
+    date: "2026-12-15",
+    status: "Fulfilled",
+    notes: "Monthly carton & tape bundle"
+  },
+  {
+    id: "so-5",
+    orderNumber: "SO-2026-905",
+    customerName: "Meridian Robotics",
+    warehouseId: "wh-sea",
+    productId: "prod-2",
+    quantity: 8,
+    unitPrice: 825,
+    date: "2026-12-14",
+    status: "Fulfilled",
+    notes: "Pallet jack units for Bay 4"
+  }
 ];
